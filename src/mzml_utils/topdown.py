@@ -826,17 +826,22 @@ def unidec_deconvolve(mz: np.ndarray, intensity: np.ndarray, work_dir: Union[str
                       timeout: int = 600) -> Dict[str, object]:
     """Charge-deconvolute one spectrum with UniDec.
 
-    STATUS: the settings are passed by UniDec 9.0.2's own names and the call was run up to the
-    compiled engine, but not yet through it on a machine where the engine starts (on macOS it
-    needs the Homebrew hdf5, fftw and libomp it was built against). Treat the first result on a
-    new machine as unchecked. Nothing else in this module depends on UniDec.
+    STATUS: run end to end with UniDec 9.0.2 on macOS (2026-12-02): a native avidin monomer
+    spectrum gave the main glycoform masses that isotope-envelope matching had assigned, and a
+    synthetic two-species spectrum is the test (it runs only where UniDec is installed). The
+    settings are passed by UniDec's own names. On macOS the pip wheel's engine is linked against
+    the Homebrew hdf5, fftw and libomp of the machine it was built on, in those versions; where
+    Homebrew has others, the engine does not start and UniDec hands back an empty spectrum, which
+    is reported below as an error. Either install those versions, or give the engine private
+    copies beside it with its load paths rewritten, which leaves Homebrew alone. Not run on
+    Linux or Windows. Nothing else in this module depends on UniDec.
 
     Writes the spectrum and the job into ``work_dir``, runs UniDec in its own environment, and
     returns ``{"mass", "intensity", "peaks", "config", "unidec_version"}``. ``config`` passes
     further UniDec settings by their own names and wins over the arguments here. The settings
     actually used come back in ``config`` so a result can be reproduced.
     """
-    work = Path(work_dir)
+    work = Path(work_dir).resolve()      # UniDec runs inside it; a relative path would double
     work.mkdir(parents=True, exist_ok=True)
     keep = (np.asarray(mz) >= mz_range[0]) & (np.asarray(mz) <= mz_range[1])
     spectrum = work / "unidec_input.txt"
@@ -865,7 +870,9 @@ def unidec_deconvolve(mz: np.ndarray, intensity: np.ndarray, work_dir: Union[str
         raise RuntimeError(
             "UniDec returned no mass spectrum: its compiled engine did not run. On macOS the "
             "engine links against Homebrew hdf5, fftw and libomp in the versions it was built "
-            "with; check with `otool -L <unidec>/bin/unidecmac`. Output tail:\n" + tail)
+            "with; check with `otool -L <unidec>/bin/unidecmac`, then install those versions or "
+            "place private copies beside the engine and point it at them with "
+            "`install_name_tool`. Output tail:\n" + tail)
     result = json.loads(Path(job["peaks_out"]).read_text())
     return {"mass": massdat[:, 0], "intensity": massdat[:, 1], "peaks": result["peaks"],
             "config": settings, "unidec_version": result["unidec_version"]}

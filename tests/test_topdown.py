@@ -1,6 +1,9 @@
 """Tests for mzml_utils.topdown: glycoproteoform masses, disulfide-aware fragments, isotope-envelope
 matching with its decoy control, hydrogen-shifted mixtures, overlap handling, profile helpers."""
+import json
+import subprocess
 import types
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -251,3 +254,67 @@ def test_unidec_missing_environment_says_how_to_make_it(monkeypatch, tmp_path):
     monkeypatch.setenv("MZML_UTILS_UNIDEC_PYTHON", str(tmp_path / "no-such-python"))
     with pytest.raises(FileNotFoundError, match="venv"):
         td.unidec_python()
+
+
+def test_unidec_relative_work_folder_is_made_absolute(monkeypatch, tmp_path):
+    """UniDec is started inside the work folder. With a relative folder every path of the job was
+    relative as well and was read against the folder itself, so the folder was doubled (the bug of
+    the first real run). No UniDec is needed here: the call is captured."""
+    seen = {}
+
+    def fake_run(cmd, cwd=None, **kwargs):
+        seen["cmd"], seen["cwd"] = [Path(c) for c in cmd[1:]], Path(cwd)
+        job = json.loads(Path(cmd[2]).read_text())
+        seen["job"] = job
+        np.save(job["mass_out"], np.array([[15000.0, 1.0], [15001.0, 2.0]]))
+        Path(job["peaks_out"]).write_text(json.dumps({"peaks": [{"mass": 15001.0, "height": 2.0}],
+                                                      "unidec_version": "test"}))
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(td, "unidec_python", lambda: Path("python-with-unidec"))
+    monkeypatch.setattr(td.subprocess, "run", fake_run)
+    mz = np.linspace(2000.0, 2100.0, 50)
+    res = td.unidec_deconvolve(mz, np.ones(50), "relative/work", mz_range=(1500, 4200),
+                               charge_range=(3, 10), mass_range=(14000, 17000))
+    work = (tmp_path / "relative" / "work").resolve()
+    assert seen["cwd"] == work and seen["cwd"].is_absolute()
+    assert all(c.is_absolute() and c.parent == work for c in seen["cmd"])
+    for key in ("input", "mass_out", "peaks_out"):
+        assert Path(seen["job"][key]).is_absolute() and Path(seen["job"][key]).parent == work
+    assert not (work / "relative").exists()
+    assert res["peaks"][0]["mass"] == 15001.0 and res["unidec_version"] == "test"
+
+
+def _unidec_engine_starts() -> bool:
+    try:
+        python = td.unidec_python()
+    except FileNotFoundError:
+        return False
+    probe = ("import os, subprocess, unidec; exe = os.path.join(os.path.dirname(unidec.__file__), 'bin', "
+             "'unidecmac' if os.uname().sysname == 'Darwin' else 'unideclinux'); "
+             "r = subprocess.run([exe], capture_output=True, text=True, timeout=30); "
+             "raise SystemExit(1 if 'dyld' in r.stderr or 'Library not loaded' in r.stderr or r.returncode < 0 else 0)")
+    try:
+        return subprocess.run([str(python), "-c", probe], capture_output=True, timeout=120).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+@pytest.mark.skipif(not _unidec_engine_starts(), reason="no UniDec environment with a starting engine here")
+def test_unidec_end_to_end_on_a_synthetic_protein(monkeypatch, tmp_path):
+    """The real engine, from a relative work folder: two species 162 Da apart at charges 6 to 8 come
+    back at their masses. Runs only where UniDec is installed and its engine starts."""
+    grid = np.arange(1800.0, 2800.0, 0.02)
+    y = np.zeros_like(grid)
+    for m, height in ((15000.0, 100.0), (15162.0, 50.0)):
+        for z in (6, 7, 8):
+            y += height * np.exp(-0.5 * ((grid - (m + z * PROTON) / z) / 0.25) ** 2)
+    monkeypatch.chdir(tmp_path)
+    res = td.unidec_deconvolve(grid, y, "unidec_run", mz_range=(1800, 2800), charge_range=(4, 10),
+                               mass_range=(14000, 16000), mass_bin=1.0, peak_window=20.0, peak_threshold=0.05)
+    masses = sorted(p["mass"] for p in res["peaks"])
+    assert any(abs(m - 15000.0) <= 3.0 for m in masses) and any(abs(m - 15162.0) <= 3.0 for m in masses)
+    top = max(res["peaks"], key=lambda p: p["height"])
+    assert abs(top["mass"] - 15000.0) <= 3.0
+    assert len(res["mass"]) == len(res["intensity"]) > 100 and res["config"]["massbins"] == 1.0

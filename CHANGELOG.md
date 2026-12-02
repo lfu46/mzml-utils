@@ -19,7 +19,8 @@ All notable changes to this project are documented here. The format follows
   `average_profile()`, `centroid_profile()` and `charge_overlay()` work on profile scans;
   `glycoform_masses()` and `assign_masses()` list every composition within tolerance.
   `unidec_deconvolve()` calls UniDec in its own environment (UniDec 9 needs numpy 2); it is
-  optional and not yet run end to end (see its docstring). No new dependency.
+  optional, and was run end to end with UniDec 9.0.2 on macOS (see its docstring for what the
+  engine needs there). No new dependency.
 - **Uncapped MS1 from the RAW file.** `spectrum_cache.patch_ms1()` / `python -m
   mzml_utils.spectrum_cache patch-ms1` replaces every MS1 scan's peaks in a spectrum cache with the
   full centroid list read from the Thermo RAW (`mzml_utils.thermo_raw`, RawFileReader under Mono;
@@ -84,6 +85,10 @@ All notable changes to this project are documented here. The format follows
 - Main-only git workflow: pre-commit branch guard and `scripts/dev-setup.sh`.
 
 ### Fixed
+- **`topdown.unidec_deconvolve()` with a relative work folder.** UniDec is started inside the
+  work folder, so a relative folder made every path of the job relative to itself and the folder
+  was doubled. The folder is resolved first. Found on the first run through a working engine;
+  a test captures the call, and a second one runs the engine where UniDec is installed.
 - `XIC.area` docstring said "peak area"; it integrates the whole trace (use `peak_metrics`
   for the area between peak boundaries).
 - XIC area under numpy ≥ 2 (the `trapz` fallback was evaluated eagerly).
