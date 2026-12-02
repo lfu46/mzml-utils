@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`mzml_utils.topdown`: top-down glycoproteoforms.** `Proteoform` (sequence, disulfide bonds,
+  a glycan composition per site) gives masses and `terminal_fragments()`: b/y/c/z ions with the
+  glycan on the fragments that hold the site (full, every remnant of a ladder, or none), and with
+  the disulfide rule applied, so a cleavage inside an intact loop is not listed as a released
+  fragment unless asked for. `intact_species()` is the chain with each glycan remnant and
+  optional water or ammonia loss. `match_fragments()` matches isotope envelopes at every charge
+  to centroids, `hydrogen_shifts=(0, 1)` fits the z-dot / z-dot+H mix of electron-based
+  dissociation, and `decoy_match_counts()` repeats the search with shifted masses as the chance
+  level. Two helpers deal with the glycan mass lattice: `shared_explanations()` names the other
+  candidates on the same peaks and `apportion_overlaps()` fits overlapping candidates together.
+  `average_profile()`, `centroid_profile()` and `charge_overlay()` work on profile scans;
+  `glycoform_masses()` and `assign_masses()` list every composition within tolerance.
+  `unidec_deconvolve()` calls UniDec in its own environment (UniDec 9 needs numpy 2); it is
+  optional and not yet run end to end (see its docstring). No new dependency.
 - **Uncapped MS1 from the RAW file.** `spectrum_cache.patch_ms1()` / `python -m
   mzml_utils.spectrum_cache patch-ms1` replaces every MS1 scan's peaks in a spectrum cache with the
   full centroid list read from the Thermo RAW (`mzml_utils.thermo_raw`, RawFileReader under Mono;
