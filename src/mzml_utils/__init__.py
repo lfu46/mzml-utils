@@ -8,6 +8,7 @@ Modules:
     fragments  - Fragment ion calculator, peak matching, false match rate
     deisotope  - Averagine-scored deisotoping and MS1 envelope scoring
     isotopes   - Exact-composition isotope distributions (any element, e.g. Br)
+    topdown    - Top-down glycoproteoforms (import as mzml_utils.topdown): fragments, envelopes, decoys
     xic        - Extracted ion chromatogram (XIC) extraction over a run, isotope
                  co-elution evidence for a precursor
     similarity - Spectral similarity metrics (cosine, entropy, KL, etc.)

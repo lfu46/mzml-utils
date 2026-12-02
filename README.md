@@ -30,6 +30,7 @@ pip install -e ".[dev]"
 | `xic` | Extracted ion chromatograms (intensity vs retention time) over a run; isotope co-elution evidence for a precursor; peak boundaries and peak-quality metrics |
 | `chrom_extract` | Peak table → chromatograms across many runs, every row column carried through (the Bioconductor `chromExtract` analogue) |
 | `isotopes` | Exact-composition isotope distributions, for envelopes the averagine cannot express (halogen tags, heavy labels) |
+| `topdown` | Top-down glycoproteoforms: masses, disulfide-aware fragments with glycan remnants, isotope-envelope matching with a decoy control |
 | `pairing` | MS1 duty-cycle grouping, HCD-EThcD scan pairing |
 | `fragments` | Fragment ion calculator (b/y/c/z/Y/oxonium), peak matching, false match rate |
 | `constants` | Physical constants, amino acid masses, common ion lists |
