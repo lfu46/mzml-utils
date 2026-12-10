@@ -48,6 +48,11 @@ from .spectrum_cache import (
     cap_peaks,
 )
 
+# MGF peak lists behind the same interface (open_spectra dispatches .mgf here), and MSn lineage
+# (which MS2 an MS3 was taken from, for DSSO-type MS2-MS3 and SPS-MS3 data).
+from .mgf import MGFReader, scan_from_title
+from .msn import msn_chain, parent_scan
+
 # ms1quant -- IonQuant-like precursor MS1 intensity (top-3 isotope-cluster scans), with a flag
 # for results the per-scan peak cap may have censored. thermo_raw (Thermo RAW via Mono) is
 # imported on use by spectrum_cache.patch_ms1.
@@ -190,6 +195,10 @@ __all__ = [
     "cache_path_for",
     "build_cache",
     "verify_cache",
+    "MGFReader",
+    "scan_from_title",
+    "msn_chain",
+    "parent_scan",
     # ions
     "ppm_error",
     "da_error",

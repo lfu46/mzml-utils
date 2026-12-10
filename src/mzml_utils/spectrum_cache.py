@@ -209,6 +209,9 @@ def _spectrum_from_row(row: sqlite3.Row) -> Spectrum:
         isolation_window_lower=row["iso_lower"] or 0.0,
         isolation_window_upper=row["iso_upper"] or 0.0,
         ion_injection_time=row["ion_injection_time"] or 0.0,
+        precursor_scan=row["precursor_spectrum_ref"] or 0,
+        scan_window_lower=row["scan_window_lo"] or 0.0,
+        scan_window_upper=row["scan_window_hi"] or 0.0,
     )
 
 
@@ -676,12 +679,16 @@ def _open_cache(db_path: str, in_memory=None, mirror_local=None, **kw):
 def open_spectra(path: str, prefer_cache: bool = True, in_memory=None,
                  mirror_local=None, **kw):
     """Drop-in for MzMLReader(path). Given a .db/.sqlite/.cache path, opens the cache.
+    Given an .mgf path, returns an indexed ``MGFReader`` (same interface; see ``mzml_utils.mgf``).
     Given an mzML path and prefer_cache=True, auto-uses the co-located cache
     (<mzml_dir>/spectra_cache/<stem>.spectra.db) when it exists, else MzMLReader.
     Network caches load into RAM by default so nothing is left on local disk.
     ``ms1_cap=N`` (caches only) serves MS1 re-capped to its N most intense peaks (``cap_peaks``),
     which on a cache patched from the RAW reproduces the capped mzML exactly."""
     p = str(path)
+    if p.lower().endswith(".mgf"):
+        from .mgf import MGFReader
+        return MGFReader(p)
     if p.lower().endswith((".db", ".sqlite", ".cache")):
         return _open_cache(p, in_memory, mirror_local, **kw)
     if prefer_cache:

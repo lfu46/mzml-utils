@@ -40,6 +40,16 @@ class Spectrum:
     EThcD each carry their own maximum -- so a figure pooled across scan types is
     meaningless. Group by ``activation_type`` before summarising.
     """
+    precursor_scan: int = 0
+    """Scan the first precursor element records (``spectrumRef``); 0 when absent.
+
+    For an MS2 this is the MS1 the precursor was picked from. For an MS3 converters differ (the
+    parent MS2, or the master MS1): use ``mzml_utils.msn.parent_scan`` for the lineage.
+    """
+    scan_window_lower: float = 0.0
+    scan_window_upper: float = 0.0
+    """Recorded scan range (``scan window lower/upper limit``); 0.0 when absent. An ion below
+    ``scan_window_lower`` could not be recorded, so its absence is not evidence."""
 
     @property
     def n_peaks(self) -> int:
@@ -104,8 +114,12 @@ def _extract_spectrum(spec: dict) -> Spectrum:
     rt = 0.0
     filter_string = ''
     inj_time = 0.0
+    sw_lo = sw_hi = 0.0
     if 'scanList' in spec and 'scan' in spec['scanList']:
         scan_info = spec['scanList']['scan'][0]
+        sw = ((scan_info.get('scanWindowList') or {}).get('scanWindow') or [{}])[0]
+        sw_lo = float(sw.get('scan window lower limit') or 0.0)
+        sw_hi = float(sw.get('scan window upper limit') or 0.0)
         rt_val = scan_info.get('scan start time')
         if rt_val is not None:
             rt = float(rt_val)
@@ -120,8 +134,10 @@ def _extract_spectrum(spec: dict) -> Spectrum:
     iso_target = 0.0
     iso_lower = 0.0
     iso_upper = 0.0
+    prec_scan = 0
     if 'precursorList' in spec:
         prec = spec['precursorList']['precursor'][0]
+        prec_scan = _scan_num_from_ref(prec.get('spectrumRef')) or 0
         if 'selectedIonList' in prec:
             sel_ion = prec['selectedIonList']['selectedIon'][0]
             prec_mz = float(sel_ion.get('selected ion m/z', 0))
@@ -156,6 +172,9 @@ def _extract_spectrum(spec: dict) -> Spectrum:
         isolation_window_lower=iso_lower,
         isolation_window_upper=iso_upper,
         ion_injection_time=inj_time,
+        precursor_scan=prec_scan,
+        scan_window_lower=sw_lo,
+        scan_window_upper=sw_hi,
     )
 
 

@@ -40,7 +40,10 @@ If a branch ever seems genuinely necessary, that is a decision to raise, not a d
 `mzml_utils.open_spectra(path)` is the single entry point — cache-aware, returning a fast local
 `SpectrumCache` when one exists beside the mzML, else an indexed `MzMLReader`. Identical
 `Spectrum` objects either way. Never use `pyteomics.mzml` directly, and do not instantiate
-`MzMLReader` for reading.
+`MzMLReader` for reading. A `.mgf` path gives an indexed `MGFReader` with the same interface
+(MS level 2, no activation; scan from `SCANS=` or the title). For MS2-MS3 data,
+`msn.parent_scan(reader, scan)` gives the MS2 an MS3 was taken from, and every `Spectrum` carries
+`precursor_scan` and its recorded scan window.
 
 ## Structure databases
 
