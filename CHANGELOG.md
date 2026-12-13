@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`mzml_utils.identity`: is this the spectrum the result names?** `check_identity()` answers
+  three questions for a spectrum ID, each `pass`, `fail` or `unverifiable`: the run named is the
+  file the reader was built from (equal names, a `_calibrated`-type suffix allowed, a shared
+  prefix not); the scan carries the result's charge and its selected ion is a whole number of
+  isotope spacings from the observed m/z; and a dependent scan was triggered from this scan, read
+  from the instrument's own record (`master scan number`, which msconvert writes on each
+  dependent scan) and not inferred from m/z and scan order. `require_identity()` raises
+  `IdentityError` unless all pass, and a scan with no trigger record is `unverifiable`, never a
+  pass. `master_scan()` and `triggered_children()` expose the record. Nothing existing changes:
+  `pair_hcd_ethcd`, the cache's `pairs` table and `find_mzml_file` behave as before.
 - **`mzml_utils.topdown`: top-down glycoproteoforms.** `Proteoform` (sequence, disulfide bonds,
   a glycan composition per site) gives masses and `terminal_fragments()`: b/y/c/z ions with the
   glycan on the fragments that hold the site (full, every remnant of a ladder, or none), and with
