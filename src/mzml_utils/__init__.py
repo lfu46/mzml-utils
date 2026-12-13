@@ -5,6 +5,8 @@ Modules:
     reader     - mzML file I/O (indexed + sequential)
     ions       - Ion search, mass matching, tolerance calculations
     pairing    - MS1 cycle organisation, HCD-EThcD pairing
+    identity   - Is this the spectrum the result names? File, precursor event, and the
+                 instrument's own record of which scan triggered a dependent scan
     fragments  - Fragment ion calculator, peak matching, false match rate
     deisotope  - Averagine-scored deisotoping and MS1 envelope scoring
     isotopes   - Exact-composition isotope distributions (any element, e.g. Br)
@@ -75,6 +77,20 @@ from .pairing import (
     pair_hcd_ethcd,
     bin_and_sum_spectra,
     write_combined_etd_mzml,
+)
+
+# identity (the spectrum a search result names, checked before it is drawn or scored)
+from .identity import (
+    IdentityError,
+    IdentityReport,
+    check_identity,
+    require_identity,
+    check_file,
+    check_precursor,
+    check_pair,
+    master_scan,
+    triggered_children,
+    source_name,
 )
 
 # reporters (isobaric quant)
@@ -212,6 +228,17 @@ __all__ = [
     "pair_hcd_ethcd",
     "bin_and_sum_spectra",
     "write_combined_etd_mzml",
+    # identity
+    "IdentityError",
+    "IdentityReport",
+    "check_identity",
+    "require_identity",
+    "check_file",
+    "check_precursor",
+    "check_pair",
+    "master_scan",
+    "triggered_children",
+    "source_name",
     # reporters (isobaric quant)
     "extract_reporters",
     "extract_reporters_with_fallback",
