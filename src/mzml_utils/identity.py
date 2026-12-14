@@ -285,6 +285,13 @@ def check_pair(reader, parent_scan: int, child_scan: int, iso_tol: float = 0.002
     master = master_scan(reader, int(child_scan))
     detail["master_scan"] = master
     if master is None:
+        # No record to ask. Two scans isolated at different m/z or charge are still not a pair,
+        # whatever is missing: without this, an override for "unverifiable" let a scan of another
+        # precursor be drawn as the result's (found on real data, 2026-12-13).
+        if not (same_iso and same_z):
+            return Check(FAIL, f"scan {child_scan} carries no trigger record and was isolated at "
+                               f"another m/z or charge than scan {parent_scan}: not its dependent "
+                               f"scan", detail)
         return Check(UNVERIFIABLE, f"scan {child_scan} carries no trigger record; the pair would rest "
                                    f"on precursor m/z and scan order alone", detail)
     if master != int(parent_scan):

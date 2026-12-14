@@ -25,13 +25,15 @@ def _mk(scan, level, act, iso=0.0, charge=0):
 
 def _build(tmp_path, source=f"/data/{RUN}.mzML", title_run=RUN, name="x.spectra.db"):
     """scan: 1 MS1 | 2 HCD 800.5/3+ | 3 HCD 650.2/2+ | 4,5 EThcD of 2 | 6 EThcD of 3 | 7 MS1 |
-    8 HCD 800.5/3+ again | 9 EThcD of 8 | 10 HCD 500.0/2+, no child | 11 EThcD 700.0/2+, no record."""
+    8 HCD 800.5/3+ again | 9 EThcD of 8 | 10 HCD 500.0/2+, no child | 11 EThcD 500.0/2+, no record |
+    12 EThcD 700.0/2+, no record (another precursor)."""
     db = str(tmp_path / name)
     conn = sc.open_db(db)
     rows = [(1, 1, "MS1", 0.0, 0, None), (2, 2, "HCD", 800.5, 3, None), (3, 2, "HCD", 650.2, 2, None),
             (4, 2, "EThcD", 800.5, 3, 2), (5, 2, "EThcD", 800.5, 3, 2), (6, 2, "EThcD", 650.2, 2, 3),
             (7, 1, "MS1", 0.0, 0, None), (8, 2, "HCD", 800.5, 3, None), (9, 2, "EThcD", 800.5, 3, 8),
-            (10, 2, "HCD", 500.0, 2, None), (11, 2, "EThcD", 700.0, 2, None)]
+            (10, 2, "HCD", 500.0, 2, None), (11, 2, "EThcD", 500.0, 2, None),
+            (12, 2, "EThcD", 700.0, 2, None)]
     for scan, level, act, iso, z, master in rows:
         raw = {"spectrum title": f'{title_run}.{scan}.{scan}.{z} File:"{title_run}.raw"'} if title_run else {}
         if master is not None:
@@ -130,6 +132,17 @@ def test_no_trigger_record_is_unverifiable_and_never_ok(cache):
     assert rep.status == idn.UNVERIFIABLE and not rep.ok
     with pytest.raises(idn.IdentityError):
         idn.require_identity(cache, f"{RUN}.10.10.2", observed_mz=500.0, child_scans=[11])
+
+
+def test_no_record_and_another_precursor_is_a_fail_not_unverifiable(cache):
+    # Without a record the pair cannot be shown, but a scan isolated at another m/z cannot be the
+    # dependent scan at all: it must not pass an "allow unverified" override.
+    chk = idn.check_pair(cache, 10, 12)
+    assert chk.status == idn.FAIL and "another m/z or charge" in chk.reason
+    chk = idn.check_pair(cache, 2, 10)                     # an HCD scan of another precursor, no record
+    assert chk.status == idn.FAIL
+    rep = idn.check_identity(cache, f"{RUN}.10.10.2", observed_mz=500.0, child_scans=[12])
+    assert rep.status == idn.FAIL
 
 
 def test_child_activation_can_be_required(cache):

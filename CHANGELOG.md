@@ -105,6 +105,12 @@ All notable changes to this project are documented here. The format follows
 - Main-only git workflow: pre-commit branch guard and `scripts/dev-setup.sh`.
 
 ### Fixed
+- **`identity.check_pair()` without a trigger record.** A scan that carries no trigger record
+  was called "unverifiable" before its isolation m/z and charge were compared with the parent's,
+  so a caller's override for unverifiable pairs let a scan of another precursor through. Two
+  scans isolated at different m/z or charge are now a fail whether or not a record exists;
+  "unverifiable" is left for a pair that shares both. Found on real data with the single-scan
+  annotation tool.
 - **`topdown.unidec_deconvolve()` with a relative work folder.** UniDec is started inside the
   work folder, so a relative folder made every path of the job relative to itself and the folder
   was doubled. The folder is resolved first. Found on the first run through a working engine;
