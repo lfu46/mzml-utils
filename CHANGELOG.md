@@ -89,6 +89,16 @@ All notable changes to this project are documented here. The format follows
 - `CITATION.cff`.
 
 ### Changed
+- **`pair_hcd_ethcd` pairs by the instrument's trigger record first.** A dependent scan that
+  carries the Thermo trailer "Master Scan Number" (scan dict key `master_scan`, or read from the
+  file with the new `reader=` argument) is paired with the scan that record names. The older rule,
+  closest precursor m/z within the MS1 cycle, now applies only to a scan with no record, raises a
+  `UserWarning` that counts such pairs, and is labelled per scan through `sources=`. The older rule
+  named the wrong scan when one precursor was fragmented twice in a cycle (11 of 5,983 pairs in a
+  run with five EThcD scans per HCD scan) and could not follow a dependent scan into the next
+  cycle. `all_children=True` returns every dependent scan of an HCD scan; the default return, one
+  scan per HCD scan (the last), is unchanged. MSFragger's `_calibrated` mzML keeps no trigger
+  record: pass the reader of the run's own file.
 - Minimum supported Python is now 3.10. Python 3.9 is end-of-life, and pyteomics ≥ 5.0 (the
   mzML backend) no longer imports on it — caught by the first CI run.
 - The structure renderer refuses to guess a topology from a glycan composition.

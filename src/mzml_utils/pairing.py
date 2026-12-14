@@ -2,7 +2,8 @@
 Scan pairing logic for MS1 cycle organization and HCD-EThcD pairing.
 
 Groups MS2 scans into MS1 duty cycles and pairs triggered EThcD scans
-with their corresponding HCD scans by precursor m/z matching.
+with their HCD scans: by the instrument's trigger record where the file
+keeps one, by precursor m/z matching only where it does not.
 
 Also provides combined ETD mzML generation: sums multiple triggered
 ETD scans (e.g., SA 10/15/20%) into a single composite scan for
@@ -11,10 +12,13 @@ improved OPair localization.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from typing import Dict, List, Optional, Tuple
 
 from .constants import NEUTRON_MASS
+from .identity import master_scan
 
 
 def match_precursors(mz1: float,
@@ -92,23 +96,40 @@ def group_ms1_cycles(scan_list: List[dict]) -> List[Tuple[Optional[dict], List[d
 
 
 def pair_hcd_ethcd(cycles: List[Tuple[Optional[dict], List[dict]]],
-                   tolerance_ppm: float = 10.0
-                   ) -> Dict[int, int]:
+                   tolerance_ppm: float = 10.0,
+                   reader=None,
+                   all_children: bool = False,
+                   sources: Optional[Dict[int, str]] = None):
     """
-    Pair EThcD scans to their triggering HCD scans within MS1 cycles.
+    Pair EThcD scans with the HCD scans that triggered them.
 
-    Within each duty cycle, each EThcD scan is matched to the HCD scan
-    with the closest precursor m/z (within tolerance, allowing isotope
-    offsets).
+    The instrument's own record decides wherever it exists. The Thermo trailer "Master Scan
+    Number" names the scan each dependent scan was triggered from; it is taken from the scan
+    dict (key ``master_scan``) or, when ``reader`` is given, read from the file
+    (:func:`mzml_utils.identity.master_scan`).
+
+    Only an EThcD scan with no record is paired by the older rule: within its MS1 cycle, the
+    HCD scan with the closest precursor m/z (within tolerance, isotope offsets allowed). That
+    rule is an inference, not a record. It names the wrong scan when one precursor is fragmented
+    twice in a cycle, and it cannot follow a dependent scan into the next cycle. A
+    ``UserWarning`` says how many pairs rest on it, and ``sources`` says which.
 
     Args:
         cycles: Output of :func:`group_ms1_cycles`.
-        tolerance_ppm: Precursor matching tolerance in ppm.
+        tolerance_ppm: Precursor matching tolerance in ppm, for the older rule only.
+        reader: The open reader the scans came from (``open_spectra``), so the trigger record
+            can be read. MSFragger's ``_calibrated`` copy keeps none: read the run's own mzML.
+        all_children: Return every dependent scan of each HCD scan, ``{hcd: [ethcd, ...]}``.
+            The default keeps the older return, one EThcD scan per HCD scan (the last one),
+            which drops scans when a method triggers several (one per supplemental energy).
+        sources: Optional dict, filled with ``{ethcd_scan: "record" | "mz_rule"}``.
 
     Returns:
-        Dict mapping ``hcd_scan_num -> ethcd_scan_num`` for paired scans.
+        Dict mapping ``hcd_scan_num -> ethcd_scan_num`` (the last dependent scan), or
+        ``hcd_scan_num -> [ethcd_scan_num, ...]`` with ``all_children``.
     """
-    paired: Dict[int, int] = {}
+    children: Dict[int, List[int]] = {}
+    n_rule = 0
 
     for _ms1, ms2_scans in cycles:
         hcd_list = [s for s in ms2_scans
@@ -117,6 +138,19 @@ def pair_hcd_ethcd(cycles: List[Tuple[Optional[dict], List[dict]]],
                       if (s.get('activation_type') or s.get('act_type')) == 'EThcD']
 
         for ethcd in ethcd_list:
+            ethcd_scan = ethcd.get('scan_num', 0)
+
+            # 1. the instrument's record
+            master = _as_scan(ethcd.get('master_scan'))
+            if master is None and reader is not None:
+                master = master_scan(reader, ethcd_scan)
+            if master is not None:
+                children.setdefault(master, []).append(ethcd_scan)
+                if sources is not None:
+                    sources[ethcd_scan] = 'record'
+                continue
+
+            # 2. no record: the older rule, closest precursor m/z within the cycle
             best_match = None
             best_ppm = float('inf')
 
@@ -133,11 +167,30 @@ def pair_hcd_ethcd(cycles: List[Tuple[Optional[dict], List[dict]]],
                     best_match = hcd
 
             if best_match is not None:
-                hcd_scan = best_match.get('scan_num', 0)
-                ethcd_scan = ethcd.get('scan_num', 0)
-                paired[hcd_scan] = ethcd_scan
+                children.setdefault(best_match.get('scan_num', 0), []).append(ethcd_scan)
+                n_rule += 1
+                if sources is not None:
+                    sources[ethcd_scan] = 'mz_rule'
 
-    return paired
+    if n_rule:
+        n_all = sum(len(c) for c in children.values())
+        warnings.warn(
+            f"{n_rule} of {n_all} HCD-EThcD pairs rest on precursor m/z and scan order: those "
+            f"scans carry no trigger record. Pass reader= (the run's own mzML, not a "
+            f"_calibrated copy) so the instrument's record decides.", UserWarning, stacklevel=2)
+
+    if all_children:
+        return children
+    return {hcd: scans[-1] for hcd, scans in children.items()}
+
+
+def _as_scan(value) -> Optional[int]:
+    """A scan number from a dict value that may be missing, NaN, a float or a string."""
+    try:
+        scan = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return scan if scan > 0 else None
 
 
 def bin_and_sum_spectra(mz_arrays: List[np.ndarray],
