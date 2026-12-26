@@ -106,7 +106,7 @@ OXONIUM_IONS = {
     'HexNAc-Hex-Fuc': 512.1974,
     # HexNAc + Hex/Fuc combinations (HexNAc-Hex = mono-LacNAc oxonium)
     'HexNAc-Hex': 366.1396,
-    'HexNAc-Fuc': 350.1340,
+    'HexNAc-Fuc': 350.1446,
     'HexNAc+': 300.1308,
     # Poly-LacNAc diagnostic oxonium ions (Čaval et al., Anal Chem 2024)
     # Signature of [Gal-GlcNAc]n antenna extensions on complex N-glycans.
