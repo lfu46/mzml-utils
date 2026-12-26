@@ -163,3 +163,47 @@ class TestNeuGcOxonium:
                  ('NeuAc-H2O', 'NeuGc'), ('NeuAc-H2O', 'NeuGc-H2O')]
         for a, b in pairs:
             assert abs(ppm_error(O[a], O[b])) > 20.0, f"{a} and {b} too close"
+
+
+# Elemental formulas of the sugar residues (free sugar minus H2O) and isotope masses (NIST, Atomic
+# Weights and Isotopic Compositions). Written out here on purpose: importing the package's own
+# masses would let one wrong entry pass its own test.
+_ISO = {"C": 12.0, "H": 1.00782503223, "N": 14.00307400443, "O": 15.99491461957}
+_PROTON = 1.00782503223 - 0.000548579909065
+_SUGAR = {"HexNAc": (8, 13, 1, 5), "Hex": (6, 10, 0, 5), "Fuc": (6, 10, 0, 4),
+          "NeuAc": (11, 17, 1, 8), "NeuGc": (11, 17, 1, 9)}
+
+
+def _oxonium_from_formula(waters_lost=0, **sugars):
+    """m/z of the 1+ B-type ion: residue formulas, minus any water lost, plus one proton."""
+    c, h, n, o = (sum(_SUGAR[s][i] * k for s, k in sugars.items()) for i in range(4))
+    h, o = h - 2 * waters_lost, o - waters_lost
+    return c * _ISO["C"] + h * _ISO["H"] + n * _ISO["N"] + o * _ISO["O"] + _PROTON
+
+
+@pytest.mark.parametrize("name, waters_lost, sugars", [
+    ("Hex", 0, dict(Hex=1)),
+    ("HexNAc", 0, dict(HexNAc=1)),
+    ("HexNAc-H2O", 1, dict(HexNAc=1)),
+    ("HexNAc-2H2O", 2, dict(HexNAc=1)),
+    ("NeuAc", 0, dict(NeuAc=1)),
+    ("NeuAc-H2O", 1, dict(NeuAc=1)),
+    ("NeuGc", 0, dict(NeuGc=1)),
+    ("NeuGc-H2O", 1, dict(NeuGc=1)),
+    ("HexNAc-Fuc", 0, dict(HexNAc=1, Fuc=1)),
+    ("HexNAc-Hex", 0, dict(HexNAc=1, Hex=1)),
+    ("HexNAc-Hex-Fuc", 0, dict(HexNAc=1, Hex=1, Fuc=1)),
+    ("HexNAc-Hex-NeuAc", 0, dict(HexNAc=1, Hex=1, NeuAc=1)),
+    ("di-LacNAc", 0, dict(HexNAc=2, Hex=2)),
+    ("tri-LacNAc", 0, dict(HexNAc=3, Hex=3)),
+    ("tetra-LacNAc", 0, dict(HexNAc=4, Hex=4)),
+])
+def test_oxonium_table_matches_elemental_formulas(name, waters_lost, sugars):
+    """Every pure-sugar oxonium ion agrees with its formula within 0.001 Da.
+
+    HexNAc-Fuc was 350.1340 until 2026-12-26; the formula gives 350.1446 (30 ppm), outside a
+    20 ppm window. 0.001 Da allows the table's rounding (at most 0.3 mDa) and nothing more.
+    """
+    from mzml_utils.constants import OXONIUM_IONS
+    assert OXONIUM_IONS[name] == pytest.approx(
+        _oxonium_from_formula(waters_lost, **sugars), abs=1e-3)

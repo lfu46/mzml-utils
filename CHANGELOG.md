@@ -105,6 +105,9 @@ All notable changes to this project are documented here. The format follows
 - Main-only git workflow: pre-commit branch guard and `scripts/dev-setup.sh`.
 
 ### Fixed
+- **`OXONIUM_IONS['HexNAc-Fuc']` is 350.1446, not 350.1340.** The old value was 30 ppm below the ion's
+  formula (C8H13NO5 + C6H10O4 residues + H+), outside a 20 ppm window. Every pure-sugar ion in the
+  table is now tested against its elemental formula.
 - **`identity.check_pair()` without a trigger record.** A scan that carries no trigger record
   was called "unverifiable" before its isolation m/z and charge were compared with the parent's,
   so a caller's override for unverifiable pairs let a scan of another precursor through. Two
