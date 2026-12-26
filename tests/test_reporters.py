@@ -9,6 +9,7 @@ from mzml_utils import (
     TMT_6PLEX,
     TMT_10PLEX,
     TMT_16PLEX,
+    TMT_18PLEX,
 )
 
 
@@ -148,3 +149,28 @@ def test_both_empty_returns_none():
     reader = FakeReader({5: FakeSpectrum([], []), 4: FakeSpectrum([], [])})
     out, src = extract_reporters_with_fallback(reader, 5, 4, "tmt6")
     assert out is None and src == "none"
+
+
+# --- the table itself, against elemental composition --------------------------------------------
+# Every TMT reporter is C8H16N+ with a known number of 13C and 15N (N channels carry one 15N).
+_C13, _N15 = 13.0033548378 - 12.0, 15.0001088982 - 14.0030740048
+_BASE = 8 * 12.0 + 16 * 1.00782503207 + 14.0030740048 - 0.00054857990946
+
+
+def _reporter(channel):
+    heavy, form = int(channel[:3]) - 126, channel[3:]
+    n15 = 1 if form == "N" else 0
+    return _BASE + n15 * _N15 + (heavy - n15) * _C13
+
+
+@pytest.mark.parametrize("channel, mz", sorted({**TMT_18PLEX}.items()))
+def test_tmt_reporters_match_their_elemental_composition(channel, mz):
+    assert mz == pytest.approx(_reporter(channel), abs=5e-5)
+
+
+def test_tmt6_holds_the_channels_the_reagent_contains():
+    """TMTsixplex: 126, 127N, 128C, 129N, 130C, 131N (Thermo user guide), not the C forms of 127 and 129."""
+    reagent = {"126": "126", "127": "127N", "128": "128C", "129": "129N", "130": "130C", "131": "131N"}
+    assert set(TMT_6PLEX) == set(reagent)
+    for name, channel in reagent.items():
+        assert TMT_6PLEX[name] == pytest.approx(_reporter(channel), abs=5e-5), name

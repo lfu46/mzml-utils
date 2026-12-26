@@ -15,12 +15,13 @@ from typing import Dict, Iterable, Optional, Sequence
 import numpy as np
 
 # Monoisotopic reporter m/z. TMT values are the standard Thermo channel masses; the 6-plex set
-# is the subset used by OGlycoTM (126, 127N, 128C, 129N, 130C, 131N).
+# is the subset used by OGlycoTM (126, 127N, 128C, 129N, 130C, 131N). Until 2026-12-26 "127" and
+# "129" carried the C-form masses (+6.3 mDa), which a tolerance below about 6 mDa misses.
 TMT_6PLEX = {
     "126":  126.127726,
-    "127":  127.131081,
+    "127":  127.124761,
     "128":  128.134436,
-    "129":  129.137790,
+    "129":  129.131471,
     "130":  130.141145,
     "131":  131.138180,
 }
