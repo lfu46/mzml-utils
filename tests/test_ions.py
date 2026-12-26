@@ -207,3 +207,17 @@ def test_oxonium_table_matches_elemental_formulas(name, waters_lost, sugars):
     from mzml_utils.constants import OXONIUM_IONS
     assert OXONIUM_IONS[name] == pytest.approx(
         _oxonium_from_formula(waters_lost, **sugars), abs=1e-3)
+
+
+@pytest.mark.parametrize("name, c, h, n, o, c13, n15", [
+    ("TMT6plex", 8, 20, 1, 2, 4, 1),                 # the TMT6/10/11 tag; TMTpro is 304.2071
+    ("HexNAc", 8, 13, 1, 5, 0, 0),
+    ("Carbamidomethyl", 2, 3, 1, 1, 0, 0),
+    ("Oxidation", 0, 0, 0, 1, 0, 0),
+])
+def test_modification_masses_match_elemental_formulas(name, c, h, n, o, c13, n15):
+    """With the TMTpro mass in place of TMT6plex, every test here still passed until 2026-12-26."""
+    from mzml_utils.constants import MOD_MASSES
+    want = (c * 12.0 + h * 1.00782503207 + n * 14.0030740048 + o * 15.99491461956
+            + c13 * 13.0033548378 + n15 * 15.0001088982)
+    assert MOD_MASSES[name] == pytest.approx(want, abs=1e-4)
